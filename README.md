@@ -1,8 +1,17 @@
 # engauge-digitizer-python
 
 Python-based graph digitization application developed as a university course project.
-It is inspired by Engauge Digitizer: open the image of a graph, mark its axes and
-curves, and keep the points in a project file.
+It is inspired by Engauge Digitizer: open the image of a graph, calibrate its axes,
+mark or trace its curves, and export the real X and Y values.
+
+## Features
+
+- Open PNG and JPEG images, zoom, pan, and filter by colour
+- Calibrate linear or log axes with three known points, also on rotated images
+- Add curve points by hand or trace a curve with one click
+- Edit and sort the values in a table, export them as CSV or TXT
+- Redraw the curve with Matplotlib and save it as PNG
+- Undo and redo, project files, light and dark mode
 
 ## Run
 
@@ -19,6 +28,28 @@ macOS / Linux:
     python3 -m venv .venv
     .venv/bin/python -m pip install -r requirements.txt
     .venv/bin/python main.py
+
+## Use
+
+To try it, choose **File → Open sample image**. Both of its axes run from 0 to 10.
+
+1. **Open an image** with Ctrl+O, or drop it on the window.
+2. **Mark the axes:** with **Axis points** (2), click three points whose values you know,
+   for example the origin and one point on each axis.
+3. **Calibrate:** in the **Calibration** tab, enter the X and Y value of each point,
+   choose linear or log scales, and press **Calibrate**.
+4. **Get the curve:** click along it with **Curve points** (3), or click it once with
+   **Auto trace** (5). Remove wrong points with **Erase** (4). Use **New curve** in the
+   **Overview** tab to keep several curves.
+5. **Export:** the **Data** tab shows the values of the active curve. Edit them there, then
+   use **Export CSV**, **Export TXT** or **Redraw graph**.
+
+Save the work as a `.gstudio` project with Ctrl+S. The file stores the path of the image,
+not the image itself, so keep the two together.
+
+**Limits:** Auto trace is meant for solid, single-colour curves with one Y value per X.
+Check the result, and add points by hand where it is wrong. Without a calibration, values
+are shown and exported in pixels.
 
 ## Test
 
@@ -38,3 +69,21 @@ Use the same interpreter as above:
 | `src/theme.py` | Light and dark colours |
 | `src/image_viewer.py` | Image panel: zoom, pan, filters |
 | `src/image_processing.py` | Image loading and colour filtering |
+| `src/calibration.py` | Conversion between pixels and real values |
+| `src/calibration_panel.py` | Calibration tab |
+| `src/point_extraction.py` | Automatic curve tracing |
+| `src/curve_data.py` | Table values, CSV and TXT export, Matplotlib drawing |
+| `src/data_panel.py` | Data tab |
+| `tests/` | Tests, one file for each member |
+
+## Team
+
+Each part has its own notes on usage, design and tests, mostly in Turkish.
+
+| Member | Part | Notes |
+| --- | --- | --- |
+| 1 · Enes | Main window and project model | [README-Member1.md](README-Member1.md) |
+| 2 · Fatma | Image loading and processing | [README-Member2.md](README-Member2.md) |
+| 3 · Uğur | Axis calibration | [README-Member3.md](README-Member3.md) |
+| 4 · Mert | Manual and automatic point extraction | [README-Member4.md](README-Member4.md) |
+| 5 · Zehra | Data table, export and redrawn graph | [README-Member5.md](README-Member5.md) |
