@@ -52,8 +52,19 @@ class Project(QObject):
         self.changed.emit()
 
     def add_curve_point(self, x, y):
+        if (x, y) in self.curves[self.active_curve]:
+            return  # A double click should not leave two overlapping markers.
         self._remember()
         self.curves[self.active_curve].append((x, y))
+        self.changed.emit()
+
+    def replace_curve_points(self, points):
+        """Apply a complete trace as one edit, preserving axes and other curves."""
+        points = list(points)
+        if not points or points == self.curves[self.active_curve]:
+            return
+        self._remember()
+        self.curves[self.active_curve] = points
         self.changed.emit()
 
     def remove_nearest(self, x, y, max_distance):
