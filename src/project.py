@@ -100,6 +100,17 @@ class Project(QObject):
             self.active_curve = name
             self.changed.emit()
 
+    def edit_curve_point(self, index, x, y):
+        """Update one source point, keeping marker order and undo history."""
+        points = self.curves[self.active_curve]
+        if not (math.isfinite(x) and math.isfinite(y)):
+            raise ProjectError("Coordinates must be finite numbers.")
+        if points[index] == (x, y):
+            return
+        self._remember()
+        points[index] = (x, y)
+        self.changed.emit()
+
     def set_calibration(self, values):
         """Store the calibration as a dictionary of plain numbers and texts."""
         self._remember()

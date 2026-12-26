@@ -1,0 +1,87 @@
+"""Coordinate boundary between the pixel project and the data table."""
+import csv
+import math
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+import numpy as np
+
+
+def number(value):
+    """Accept a decimal point or decimal comma, never NaN or infinity."""
+    try:
+        result = float(str(value).strip().replace(",", "."))
+    except (ValueError, OverflowError):
+        raise ValueError("Enter a number, e.g. 2.5 or 2,5.") from None
+    if not math.isfinite(result):
+        raise ValueError("Coordinates must be finite numbers.")
+    return result
+
+
+def pair(point):
+    x, y = point
+    return number(x), number(y)
+
+
+def converters(project):
+    """Return forward and inverse functions. Pixels are explicit until calibrated."""
+    if not project.calibration:
+        return None, None
+    forward = getattr(project, "pixel_to_data", None)
+    if callable(forward):
+        inverse = getattr(project, "data_to_pixel", None)
+        return forward, inverse if callable(inverse) else None
+
+    # Serializable linear contract: two rows of [x coefficient, y coefficient, bias].
+    # Only consume supplied coefficients. Axis reference selection belongs to member 3.
+    try:
+        affine = np.asarray(project.calibration["pixel_to_data"], dtype=float)
+        if affine.shape != (2, 3) or not np.isfinite(affine).all():
+            raise ValueError
+        matrix, offset = affine[:, :2], affine[:, 2]
+        inverse = np.linalg.inv(matrix)
+    except (KeyError, ValueError, TypeError, OverflowError, np.linalg.LinAlgError):
+        raise ValueError("Check calibration. A valid pixel-to-data transform is required.") from None
+
+    def to_data(x, y):
+        return matrix @ (x, y) + offset
+
+    def to_pixel(x, y):
+        return inverse @ (np.array([x, y]) - offset)
+
+    return to_data, to_pixel
+
+
+def export_table(path, rows, labels):
+    """Write full precision in view order, replacing the target only on success."""
+    path = Path(path)
+    delimiter = {".csv": ",", ".txt": "\t"}.get(path.suffix.lower())
+    if delimiter is None or not rows:
+        raise ValueError("Select CSV or TXT and at least one point.")
+    stream = NamedTemporaryFile(mode="w", encoding="utf-8", newline="",
+                                dir=path.parent, delete=False)
+    temporary = Path(stream.name)
+    try:
+        with stream:
+            writer = csv.writer(stream, delimiter=delimiter)
+            writer.writerow(labels)
+            writer.writerows(pair(point) for point in rows)
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def draw_curve(figure, rows, title, pixels=False):
+    """Reconstruct a single-valued curve left to right, independent of table sort."""
+    if not rows:
+        raise ValueError("There are no points to draw.")
+    x, y = zip(*sorted(rows, key=lambda point: point[0]))
+    axes = figure.subplots()
+    axes.plot(x, y, color="#116960", marker="o", markersize=4, linewidth=1.7)
+    axes.set_title(title, parse_math=False)
+    axes.set_xlabel("X (px)" if pixels else "X")
+    axes.set_ylabel("Y (px)" if pixels else "Y")
+    if pixels:
+        axes.invert_yaxis()
+    axes.grid(True, alpha=0.25)
+    return axes

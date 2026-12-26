@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QApplication, QFileDialog, QGraphicsView, QInputD
                                QMainWindow, QMessageBox, QSplitter, QTabWidget)
 
 from .calibration_panel import CalibrationPanel
+from .data_panel import DataPanel
 from .image_viewer import ImagePanel
 from .markers import MarkerLayer
 from .overview_panel import OverviewPanel
@@ -148,6 +149,7 @@ class MainWindow(QMainWindow):
         overview.new_curve_requested.connect(self.create_curve)
         self.side_tabs.addTab(overview, "Overview")
         self.side_tabs.addTab(CalibrationPanel(self.project), "Calibration")
+        self.side_tabs.addTab(DataPanel(self.project), "Data")
 
     # ----- Tools and points --------------------------------------------------
 
