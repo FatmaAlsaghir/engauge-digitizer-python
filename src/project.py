@@ -11,6 +11,8 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
 
+from . import calibration as conversion
+
 AXIS_POINT_COUNT = 3  # Three known points are enough to describe both axes.
 FILE_VERSION = 1
 
@@ -92,6 +94,14 @@ class Project(QObject):
         self._remember()
         self.calibration = dict(values)
         self.changed.emit()
+
+    def pixel_to_data(self, x, y):
+        """Real (X, Y) values of a pixel. Only valid while calibration is set."""
+        return conversion.pixel_to_data(self.calibration, x, y)
+
+    def data_to_pixel(self, x, y):
+        """Pixel position of real (X, Y) values. Only valid while calibration is set."""
+        return conversion.data_to_pixel(self.calibration, x, y)
 
     # ----- Undo and redo -----------------------------------------------------
 
