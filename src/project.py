@@ -11,6 +11,8 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
 
+from . import calibration as conversion
+
 AXIS_POINT_COUNT = 3  # Three known points are enough to describe both axes.
 FILE_VERSION = 1
 
@@ -50,8 +52,19 @@ class Project(QObject):
         self.changed.emit()
 
     def add_curve_point(self, x, y):
+        if (x, y) in self.curves[self.active_curve]:
+            return  # A double click should not leave two overlapping markers.
         self._remember()
         self.curves[self.active_curve].append((x, y))
+        self.changed.emit()
+
+    def replace_curve_points(self, points):
+        """Apply a complete trace as one edit, preserving axes and other curves."""
+        points = list(points)
+        if not points or points == self.curves[self.active_curve]:
+            return
+        self._remember()
+        self.curves[self.active_curve] = points
         self.changed.emit()
 
     def remove_nearest(self, x, y, max_distance):
@@ -103,6 +116,14 @@ class Project(QObject):
         self._remember()
         self.calibration = dict(values)
         self.changed.emit()
+
+    def pixel_to_data(self, x, y):
+        """Real (X, Y) values of a pixel. Only valid while calibration is set."""
+        return conversion.pixel_to_data(self.calibration, x, y)
+
+    def data_to_pixel(self, x, y):
+        """Pixel position of real (X, Y) values. Only valid while calibration is set."""
+        return conversion.data_to_pixel(self.calibration, x, y)
 
     # ----- Undo and redo -----------------------------------------------------
 

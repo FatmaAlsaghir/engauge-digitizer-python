@@ -7,10 +7,12 @@ from PySide6.QtGui import QAction, QActionGroup, QColor, QKeySequence, QPalette
 from PySide6.QtWidgets import (QApplication, QFileDialog, QGraphicsView, QInputDialog,
                                QMainWindow, QMessageBox, QSplitter, QTabWidget)
 
+from .calibration_panel import CalibrationPanel
 from .data_panel import DataPanel
 from .image_viewer import ImagePanel
 from .markers import MarkerLayer
 from .overview_panel import OverviewPanel
+from .point_extraction import trace_curve
 from .project import Project, ProjectError, read_project_file
 from .theme import DARK, LIGHT, style_sheet
 
@@ -28,6 +30,7 @@ TOOLS = {
     "axis": ("Axis points", "2", "Click three known points on the axes."),
     "curve": ("Curve points", "3", "Click along the curve to add points."),
     "erase": ("Erase", "4", "Click a point to delete it."),
+    "trace": ("Auto trace", "5", "Click a solid curve away from axes and crossings."),
 }
 
 
@@ -145,6 +148,7 @@ class MainWindow(QMainWindow):
         overview = OverviewPanel(self.project)
         overview.new_curve_requested.connect(self.create_curve)
         self.side_tabs.addTab(overview, "Overview")
+        self.side_tabs.addTab(CalibrationPanel(self.project), "Calibration")
         self.side_tabs.addTab(DataPanel(self.project), "Data")
 
     # ----- Tools and points --------------------------------------------------
@@ -167,12 +171,34 @@ class MainWindow(QMainWindow):
                 self.project.add_axis_point(x, y)
             elif self.tool == "curve":
                 self.project.add_curve_point(x, y)
+            elif self.tool == "trace":
+                self.trace_at(x, y)
             elif self.tool == "erase":
                 zoom = self.image_panel.canvas.transform().m11()
                 if not self.project.remove_nearest(x, y, ERASE_DISTANCE / zoom):
                     self.statusBar().showMessage("There is no point here.", 3000)
         except ProjectError as error:
             self.statusBar().showMessage(str(error), 5000)
+
+    def trace_at(self, x, y):
+        try:
+            points = trace_curve(self.image_panel.current, x, y)
+        except ValueError as error:
+            self.statusBar().showMessage(str(error), 5000)
+            return
+
+        name = self.project.active_curve
+        previous = self.project.curves[name]
+        if previous and previous != points:
+            buttons = QMessageBox.StandardButton
+            answer = QMessageBox.question(
+                self, "Auto trace",
+                f'Replace {len(previous)} points on "{name}" with {len(points)} traced points?',
+                buttons.Yes | buttons.No, buttons.No)
+            if answer != buttons.Yes:
+                return
+        self.project.replace_curve_points(points)
+        self.statusBar().showMessage(f"{len(points)} points on {name}. Undo with Ctrl+Z.", 5000)
 
     def create_curve(self):
         name, accepted = QInputDialog.getText(self, "New curve", "Curve name:")
