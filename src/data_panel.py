@@ -3,9 +3,10 @@ from pathlib import Path
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, Signal
 from PySide6.QtWidgets import (QDialog, QFileDialog, QHBoxLayout, QHeaderView, QLabel,
-                               QMessageBox, QPushButton, QTableView, QVBoxLayout, QWidget)
+                               QLineEdit, QMessageBox, QPushButton, QTableView, QVBoxLayout, QWidget)
 
-from .curve_data import converters, draw_curve, export_table, number, pair
+from .curve_data import converters, draw_curve, export_table, number, pair, y_at_x
+from .curve_fit import find_equation
 from .project import ProjectError
 
 Role = Qt.ItemDataRole
@@ -136,18 +137,42 @@ class DataPanel(QWidget):
         layout.addWidget(self.title)
         layout.addWidget(self.status)
         layout.addWidget(self.table, 1)
+        reader = QHBoxLayout()
+        self.x_label = QLabel()
+        self.x_field = QLineEdit()
+        self.x_field.setPlaceholderText("e.g. 2.5")
+        self.x_field.setClearButtonEnabled(True)
+        self.x_label.setBuddy(self.x_field)
+        reader.addWidget(self.x_label)
+        reader.addWidget(self.x_field, 1)
+        self.y_result = QLabel()
+        self.y_result.setWordWrap(True)
+        self.y_result.setTextFormat(Qt.TextFormat.PlainText)
+        self.y_result.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        layout.addLayout(reader)
+        layout.addWidget(self.y_result)
         buttons = QHBoxLayout()
         self.csv = QPushButton("Export CSV")
         self.txt = QPushButton("Export TXT")
         self.plot = QPushButton("Redraw graph")
         self.plot.setObjectName("primary")
+        self.fit = QPushButton("Find equation")
+        self.fit_result = QLabel()
+        self.fit_result.setWordWrap(True)
+        self.fit_result.setTextFormat(Qt.TextFormat.PlainText)
+        self.fit_result.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.fit_result.hide()
         buttons.addWidget(self.csv)
         buttons.addWidget(self.txt)
         layout.addLayout(buttons)
+        layout.addWidget(self.fit)
+        layout.addWidget(self.fit_result)
         layout.addWidget(self.plot)
         self.csv.clicked.connect(lambda: self.export("csv"))
         self.txt.clicked.connect(lambda: self.export("txt"))
         self.plot.clicked.connect(self.preview)
+        self.fit.clicked.connect(self.show_equation)
+        self.x_field.textChanged.connect(self.read_y)
         self.model.modelReset.connect(self.update_state)
         self.model.warning.connect(self.status.setText)
         self.update_state()
@@ -163,8 +188,55 @@ class DataPanel(QWidget):
         elif not model.pixels and not model.inverse:
             hint = "Read only. Editing requires data_to_pixel."
         self.status.setText(model.error or f"{units}\n{hint}")
-        for button in (self.csv, self.txt, self.plot):
-            button.setEnabled(bool(count))
+        for widget in (self.csv, self.txt, self.plot, self.x_field, self.fit):
+            widget.setEnabled(bool(count))
+        self.x_label.setText(f"Read Y at {model.labels[0]} =")
+        self.read_y()
+        # Never leave the equation of other points or another calibration on screen.
+        if not count:
+            self.fit_result.hide()
+        elif not self.fit_result.isHidden():
+            self.show_equation()
+
+    def show_equation(self):
+        """Name the simplest equation that follows the points of the curve."""
+        model = self.model
+        try:
+            if model.pixels:
+                raise ValueError("Calibrate the axes first. Pixels do not give a real equation.")
+            fit = find_equation(model.points(), self.pixel_height())
+            text = f"{fit.name}:  {fit.equation}\nBest match, R² = {fit.r_squared:.4f}"
+            if fit.rounded and fit.rounded != fit.equation.replace("≈", "="):
+                text += (f"\nWith round numbers:  {fit.rounded}"
+                         f"\nA guess, typically {fit.rounded_error:.2g} away from the points")
+        except DATA_ERRORS as error:
+            text = str(error)
+        self.fit_result.setText(text)
+        self.fit_result.show()
+
+    def pixel_height(self):
+        """Y size of one pixel. On a log axis it is not constant, so it is not used."""
+        project = self.model.project
+        if project.calibration.get("y_scale") == "log":
+            return 0.0
+        forward, _ = converters(project)
+        x, y = project.curves[project.active_curve][0]
+        return abs(float(forward(x, y + 1)[1]) - float(forward(x, y)[1]))
+
+    def read_y(self):
+        """Show the curve's Y value at the typed X."""
+        model = self.model
+        text = self.x_field.text().strip()
+        if not text or not model.rowCount():
+            self.y_result.setText("Type an X value to read Y from the curve.")
+            return
+        scales = [model.project.calibration.get(key) == "log" for key in ("x_scale", "y_scale")]
+        try:
+            values = y_at_x(model.points(), number(text), *scales)
+        except DATA_ERRORS as error:
+            self.y_result.setText(str(error))
+            return
+        self.y_result.setText(f"{model.labels[1]} ≈ " + "  or  ".join(f"{y:.6g}" for y in values))
 
     def export(self, suffix):
         path = destination(self, suffix)

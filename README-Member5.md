@@ -20,6 +20,18 @@ gereksinimleri yeniden yükleyin.
 5. **Redraw graph → Save PNG** ile Matplotlib grafiğini kaydedin. Grafikte
    noktalar artan X sırasında birleştirilir. Bu seçim tek değerli eğriler içindir.
 
+6. Tablonun altındaki **Read Y at X** kutusuna bir X yazın, örneğin `2,5`.
+   Eğrinin o X'teki Y değeri hemen altında görünür. Değer, soldan sağa komşu iki
+   nokta arasında doğrusal orantıyla bulunur. Log eksende orantı logaritmalarla
+   kurulur. Eğrinin dışındaki X için tahmin yapılmaz, kapsanan aralık yazılır.
+
+7. **Find equation** noktalara doğru, parabol, kübik, üstel ve logaritmik eğri
+   uydurur ve yeterince uyan en basit türü denklemiyle gösterir. R² 1'e ne kadar
+   yakınsa uyum o kadar iyidir. Hiçbiri uymazsa denklem yazılmaz. Sonuç resimden
+   okunan noktalara dayanan bir tahmindir. Tam veya yarım sayılı katsayılar da
+   noktalara uyuyorsa **With round numbers** satırında ayrıca önerilir.
+   Yöntem `src/curve_fit.py` içindedir.
+
 Kendi görselinizde **Curve points** ile nokta ekleyin. Otomatik çıkarma
 modülü de aynı listeyi günceller. **Overview** sekmesinden eğri değiştirilebilir.
 Kalibrasyon yoksa sütunlar ve çıktı **X (px), Y (px)** olarak etiketlenir.

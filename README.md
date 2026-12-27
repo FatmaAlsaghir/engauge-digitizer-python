@@ -10,6 +10,7 @@ mark or trace its curves, and export the real X and Y values.
 - Calibrate linear or log axes with three known points, also on rotated images
 - Add curve points by hand or trace a curve with one click
 - Edit and sort the values in a table, export them as CSV or TXT
+- Read Y at any X on the curve, and find a simple equation that fits it
 - Redraw the curve with Matplotlib and save it as PNG
 - Undo and redo, project files, light and dark mode
 
@@ -73,6 +74,7 @@ Use the same interpreter as above:
 | `src/calibration_panel.py` | Calibration tab |
 | `src/point_extraction.py` | Automatic curve tracing |
 | `src/curve_data.py` | Table values, CSV and TXT export, Matplotlib drawing |
+| `src/curve_fit.py` | Finds the simplest equation that fits a curve |
 | `src/data_panel.py` | Data tab |
 | `tests/` | Tests, one file for each member |
 
