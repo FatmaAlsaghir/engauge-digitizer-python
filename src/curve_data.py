@@ -52,6 +52,35 @@ def converters(project):
     return to_data, to_pixel
 
 
+def y_at_x(rows, x, log_x=False, log_y=False):
+    """Return the Y values at x, read from straight lines between neighbouring points.
+
+    Points are joined left to right, as in draw_curve. On log axes the lines are
+    straight in the image, so the logarithms are interpolated. Several values are
+    returned only when several points share exactly this X. Never extrapolates.
+    """
+    rows = sorted(rows, key=lambda point: point[0])
+    if not rows:
+        raise ValueError("There are no points on this curve.")
+    low, high = rows[0][0], rows[-1][0]
+    # The table shows 10 digits, so a copied end value may lie just outside.
+    margin = 1e-9 * max(abs(low), abs(high))
+    if not low - margin <= x <= high + margin:
+        raise ValueError(f"Outside the curve. It covers {low:.6g} to {high:.6g}.")
+    x = min(max(x, low), high)
+    exact = [point[1] for point in rows if point[0] == x]
+    if exact:
+        return list(dict.fromkeys(exact))
+    right = next(i for i, point in enumerate(rows) if point[0] > x)
+    (x1, y1), (x2, y2) = rows[right - 1], rows[right]
+    if log_x:
+        x, x1, x2 = math.log10(x), math.log10(x1), math.log10(x2)
+    share = (x - x1) / (x2 - x1)
+    if log_y:
+        return [10 ** (math.log10(y1) + share * (math.log10(y2) - math.log10(y1)))]
+    return [y1 + share * (y2 - y1)]
+
+
 def export_table(path, rows, labels):
     """Write full precision in view order, replacing the target only on success."""
     path = Path(path)
