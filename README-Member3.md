@@ -15,6 +15,15 @@ Görseldeki piksel konumlarını grafiğin gerçek X ve Y değerlerine çevirir.
 Bir eksen noktası silinirse kalibrasyon sıfırlanır. Diğer noktaların değerleri formda
 kalır; eksik noktayı yeniden işaretleyip tekrar **Calibrate** demek yeterlidir.
 
+Kalibrasyondan sonra iki durumda uyarı çıkar, ama kalibrasyon engellenmez:
+
+- X sağa doğru veya Y yukarı doğru azalıyorsa (`reversed_axes`).
+- X yukarı aşağı veya Y sağa sola değişiyorsa, yani eksenler yan yatmış görünüyorsa
+  (`looks_sideways`). Bunun nedeni genellikle bir değerin yanlış noktaya yazılmasıdır.
+  Gerçekten yan duran bir görselde uyarı dikkate alınmayabilir.
+
+Yanlış yazılmış bir sayı (10 yerine 12 gibi) bu uyarılarla fark edilmez.
+
 ## Nasıl çalışıyor?
 
 Üç nokta, altı bilinmeyenli bir afin dönüşümü belirler:
