@@ -23,6 +23,7 @@ class ProjectError(Exception):
 
 class Project(QObject):
     changed = Signal()  # Emitted after every change so all panels can refresh.
+    opened = Signal()  # A new image or project has replaced the old contents.
 
     def __init__(self):
         super().__init__()
@@ -65,6 +66,14 @@ class Project(QObject):
             return
         self._remember()
         self.curves[self.active_curve] = points
+        self.changed.emit()
+
+    def clear_curve(self):
+        """Remove every point of the active curve as one edit. Axes stay."""
+        if not self.curves[self.active_curve]:
+            return
+        self._remember()
+        self.curves[self.active_curve] = []
         self.changed.emit()
 
     def remove_nearest(self, x, y, max_distance):
@@ -161,6 +170,7 @@ class Project(QObject):
         self._undo_states = []
         self._redo_states = []
         self._saved_content = self._content()
+        self.opened.emit()
         self.changed.emit()
 
     def _get_state(self):

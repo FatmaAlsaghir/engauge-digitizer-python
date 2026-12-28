@@ -4,7 +4,7 @@ import math
 from PySide6.QtWidgets import (QComboBox, QGridLayout, QLabel, QLineEdit, QPushButton,
                                QVBoxLayout, QWidget)
 
-from .calibration import SCALES, CalibrationError, make_calibration
+from .calibration import SCALES, CalibrationError, make_calibration, reversed_axes
 from .project import AXIS_POINT_COUNT
 
 
@@ -26,7 +26,6 @@ class CalibrationPanel(QWidget):
         # Typed texts belong to a pixel position, not to a row: erasing A1 turns
         # A2 into A1, and its values must move with it.
         self.texts = {}
-        self.shown_image = None
         self.shown_calibration = {}
         self.used = None  # Values and scales of the calibration in use
 
@@ -74,6 +73,7 @@ class CalibrationPanel(QWidget):
         self.status = self._label(layout)
         layout.addStretch()
 
+        project.opened.connect(self.clear_form)
         project.changed.connect(self.refresh)
         self.refresh()
 
@@ -86,13 +86,16 @@ class CalibrationPanel(QWidget):
 
     # ----- Project -> panel --------------------------------------------------
 
+    def clear_form(self):
+        """A new image or project starts with empty fields and linear scales."""
+        self.texts = {}
+        self.shown_calibration = {}
+        for box in self.scale_boxes:
+            box.setCurrentText(SCALES[0])
+
     def refresh(self):
         """Show the project. Values that were typed but not applied are kept."""
         project = self.project
-        if project.image_path != self.shown_image:
-            self.texts = {}
-            self.shown_image = project.image_path
-            self.shown_calibration = {}
         if project.calibration != self.shown_calibration:
             self.shown_calibration = dict(project.calibration)
             if project.calibration:
@@ -134,6 +137,10 @@ class CalibrationPanel(QWidget):
                 text = "The stored calibration is not valid. Calibrate again."
             elif self._form_is_used():
                 text = "✓   Calibrated. Points are converted to real values."
+                for name in reversed_axes(project.calibration):
+                    direction = "to the right" if name == "X" else "upwards"
+                    text += (f"\n⚠   {name} values decrease {direction}. "
+                             "Check them if this is not intended.")
             else:
                 text = "Values changed. Press Calibrate to use them."
         elif missing > 0:

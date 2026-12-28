@@ -1,11 +1,13 @@
 """Member 5: editable active curve, export and Matplotlib preview."""
 from pathlib import Path
 
-from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, Signal
-from PySide6.QtWidgets import (QDialog, QFileDialog, QHBoxLayout, QHeaderView, QLabel,
-                               QLineEdit, QMessageBox, QPushButton, QTableView, QVBoxLayout, QWidget)
+from PySide6.QtCore import QAbstractTableModel, QLocale, QModelIndex, Qt, Signal
+from PySide6.QtWidgets import (QApplication, QDialog, QFileDialog, QHBoxLayout, QHeaderView,
+                               QLabel, QLineEdit, QMessageBox, QPushButton, QTableView,
+                               QVBoxLayout, QWidget)
 
-from .curve_data import converters, draw_curve, export_table, number, pair, y_at_x
+from .curve_data import (converters, draw_curve, export_table, number, pair, table_text,
+                         y_at_x)
 from .curve_fit import find_equation
 from .project import ProjectError
 
@@ -152,6 +154,8 @@ class DataPanel(QWidget):
         layout.addLayout(reader)
         layout.addWidget(self.y_result)
         buttons = QHBoxLayout()
+        self.copy_button = QPushButton("Copy")
+        self.copy_button.setToolTip("Copy the table, ready to paste into a spreadsheet")
         self.csv = QPushButton("Export CSV")
         self.txt = QPushButton("Export TXT")
         self.plot = QPushButton("Redraw graph")
@@ -162,12 +166,14 @@ class DataPanel(QWidget):
         self.fit_result.setTextFormat(Qt.TextFormat.PlainText)
         self.fit_result.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.fit_result.hide()
+        buttons.addWidget(self.copy_button)
         buttons.addWidget(self.csv)
         buttons.addWidget(self.txt)
         layout.addLayout(buttons)
         layout.addWidget(self.fit)
         layout.addWidget(self.fit_result)
         layout.addWidget(self.plot)
+        self.copy_button.clicked.connect(self.copy_table)
         self.csv.clicked.connect(lambda: self.export("csv"))
         self.txt.clicked.connect(lambda: self.export("txt"))
         self.plot.clicked.connect(self.preview)
@@ -188,7 +194,7 @@ class DataPanel(QWidget):
         elif not model.pixels and not model.inverse:
             hint = "Read only. Editing requires data_to_pixel."
         self.status.setText(model.error or f"{units}\n{hint}")
-        for widget in (self.csv, self.txt, self.plot, self.x_field, self.fit):
+        for widget in (self.copy_button, self.csv, self.txt, self.plot, self.x_field, self.fit):
             widget.setEnabled(bool(count))
         self.x_label.setText(f"Read Y at {model.labels[0]} =")
         self.read_y()
@@ -238,15 +244,41 @@ class DataPanel(QWidget):
             return
         self.y_result.setText(f"{model.labels[1]} ≈ " + "  or  ".join(f"{y:.6g}" for y in values))
 
+    def confirm_pixels(self):
+        """Ask before pixel positions leave the program as if they were graph values."""
+        if not self.model.pixels:
+            return True
+        buttons = QMessageBox.StandardButton
+        answer = QMessageBox.question(
+            self, "Not calibrated",
+            "The axes are not calibrated, so these numbers are pixel positions, "
+            "not graph values.\n\nContinue anyway?",
+            buttons.Yes | buttons.No, buttons.No)
+        return answer == buttons.Yes
+
+    def copy_table(self):
+        if not self.confirm_pixels():
+            return
+        points = self.model.points()
+        decimal_point = QLocale.system().decimalPoint()
+        QApplication.clipboard().setText(table_text(points, self.model.labels, decimal_point))
+        self.report(f"Copied {len(points)} points")
+
     def export(self, suffix):
+        if not self.confirm_pixels():
+            return
         path = destination(self, suffix)
         if path:
             try:
                 export_table(path, self.model.points(), self.model.labels)
                 self.update_state()
-                self.status.setText(self.status.text().splitlines()[0] + f"\nSaved {path.name}")
+                self.report(f"Saved {path.name}")
             except (OSError, ValueError) as error:
                 QMessageBox.warning(self, "Export failed", str(error))
+
+    def report(self, message):
+        """Show what just happened below the line that names the units."""
+        self.status.setText(self.status.text().splitlines()[0] + f"\n{message}")
 
     def preview(self):
         # Keep application startup independent of Matplotlib's font cache.
