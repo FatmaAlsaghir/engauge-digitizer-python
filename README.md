@@ -8,7 +8,7 @@ mark or trace its curves, and export the real X and Y values.
 
 - Open PNG and JPEG images, zoom, pan, and filter by colour
 - Calibrate linear or log axes with three known points, also on rotated images,
-  with a warning when an axis runs in reverse
+  with a warning when an axis runs in reverse or looks turned on its side
 - Add curve points by hand or trace a curve with one click
 - Edit and sort the values in a table, export them as CSV or TXT,
   or copy them into a spreadsheet
@@ -41,8 +41,9 @@ To try it, choose **File → Open sample image**. Both of its axes run from 0 to
    for example the origin and one point on each axis.
 3. **Calibrate:** in the **Calibration** tab, enter the X and Y value of each point,
    choose linear or log scales, and press **Calibrate**.
-   A warning appears if X decreases to the right or Y decreases upwards. Check the values
-   then, unless the graph is really drawn that way.
+   A warning appears if X decreases to the right, if Y decreases upwards, or if the axes
+   look turned on their side, for example because the values of two points were swapped.
+   Check the values then, unless the graph is really drawn that way.
 4. **Get the curve:** click along it with **Curve points** (3), or click it once with
    **Auto trace** (5). Remove wrong points with **Erase** (4), or
    all points of the active curve with **Clear**. Ctrl+Z brings them back. Use **New curve**
@@ -56,8 +57,8 @@ not the image itself, so keep the two together.
 
 **Limits:** Auto trace is meant for solid, single-colour curves with one Y value per X.
 Check the result, and add points by hand where it is wrong. Without a calibration, values
-are shown in pixels, and the program asks before it copies or exports them. The reverse axis
-warning does not notice every mistake, such as swapped values of two axis points.
+are shown in pixels, and the program asks before it copies or exports them. The axis
+warnings only notice a wrong direction, not a wrong number such as 12 instead of 10.
 
 ## Test
 

@@ -12,8 +12,8 @@ from PySide6.QtCore import QPointF, QSettings, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
-from src.calibration import (LINEAR, LOG, CalibrationError, data_to_pixel, make_calibration,
-                             pixel_to_data)
+from src.calibration import (LINEAR, LOG, CalibrationError, data_to_pixel, looks_sideways,
+                             make_calibration, pixel_to_data)
 from src.calibration_panel import CalibrationPanel, read_number
 from src.main_window import SAMPLE_IMAGE, MainWindow
 from src.project import Project, read_project_file
@@ -87,6 +87,27 @@ class CalibrationTests(unittest.TestCase):
                        {"pixel_to_data": [[1, 0, 0], [0, 1, 0]], "x_scale": "cubic"}):
             with self.subTest(stored=stored), self.assertRaises(CalibrationError):
                 pixel_to_data(stored, 1, 1)
+
+    def test_looks_sideways(self):
+        def sideways(values, points=POINTS, scale=LINEAR):
+            return looks_sideways(make_calibration(points, values, scale, scale))
+
+        self.assertFalse(sideways(VALUES))
+        self.assertFalse(sideways([(0, 10), (10, 10), (0, 0)]))  # Reversed, not sideways
+        self.assertFalse(sideways([(0, 0), (1000, 0), (0, 0.001)]))
+        self.assertFalse(sideways([(1, 1), (100, 1), (1, 1000)], scale=LOG))
+        self.assertTrue(sideways([(0, 0), (0, 10), (10, 0)]))  # A2 and A3 swapped
+        self.assertTrue(sideways([(1, 1), (1, 1000), (100, 1)], scale=LOG))
+        # Only the point in the bottom left corner has a wrong value.
+        corners = [(80, 100), (80, 500), (940, 500)]
+        self.assertFalse(sideways([(-3, 10), (-3, -10), (7, -10)], corners))
+        self.assertTrue(sideways([(-3, 10), (7, 10), (7, -10)], corners))
+        # A tilted scan is fine, an image on its side is reported.
+        for angle, expected in ((15, False), (-30, False), (90, True), (-90, True)):
+            c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+            points = [(x * c - y * s, x * s + y * c) for x, y in POINTS]
+            self.assertEqual(sideways(VALUES, points), expected)
+        self.assertFalse(looks_sideways({"x1": 0}))
 
     def test_read_number(self):
         self.assertEqual(read_number(" 2,5 "), 2.5)
@@ -164,6 +185,14 @@ class PanelTests(unittest.TestCase):
         self.type(1, 20, 0)
         self.assertIn("Press Calibrate", self.panel.status.text())
         self.assertAlmostEqual(self.project.pixel_to_data(940, 500)[0], 10)
+
+    def test_sideways_axes_are_reported_but_still_calibrate(self):
+        self.add_points()
+        self.project.set_calibration(make_calibration(POINTS, [(0, 0), (0, 10), (10, 0)]))
+        self.assertIn("✓", self.panel.status.text())
+        self.assertIn("turned on their side", self.panel.status.text())
+        self.project.set_calibration(make_calibration(POINTS, VALUES))
+        self.assertNotIn("⚠", self.panel.status.text())
 
     def test_errors_change_nothing(self):
         self.add_points()

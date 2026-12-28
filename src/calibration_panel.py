@@ -4,7 +4,8 @@ import math
 from PySide6.QtWidgets import (QComboBox, QGridLayout, QLabel, QLineEdit, QPushButton,
                                QVBoxLayout, QWidget)
 
-from .calibration import SCALES, CalibrationError, make_calibration, reversed_axes
+from .calibration import (SCALES, CalibrationError, looks_sideways, make_calibration,
+                          reversed_axes)
 from .project import AXIS_POINT_COUNT
 
 
@@ -141,6 +142,9 @@ class CalibrationPanel(QWidget):
                     direction = "to the right" if name == "X" else "upwards"
                     text += (f"\n⚠   {name} values decrease {direction}. "
                              "Check them if this is not intended.")
+                if looks_sideways(project.calibration):
+                    text += ("\n⚠   The axes look turned on their side. Check that each "
+                             "value belongs to its point, unless the image is rotated.")
             else:
                 text = "Values changed. Press Calibrate to use them."
         elif missing > 0:

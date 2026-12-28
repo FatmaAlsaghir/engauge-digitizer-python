@@ -72,7 +72,7 @@ def reversed_axes(calibration):
     """Name the axes whose values shrink to the right (X) or upwards (Y).
 
     Real graphs can do this on purpose, so it deserves a warning, not an error.
-    An image lying on its side is not judged.
+    An axis that runs in the other direction is left to looks_sideways().
     """
     try:
         (a, b), (d, e) = _read(calibration)[0]
@@ -84,6 +84,19 @@ def reversed_axes(calibration):
     if e > 0 and abs(e) > abs(d):  # Pixel rows are counted downwards.
         names.append("Y")
     return names
+
+
+def looks_sideways(calibration):
+    """True if X changes mostly up and down the image, or Y mostly across it.
+
+    This is right for an image lying on its side. In an upright one it means that
+    a value was given to the wrong axis point.
+    """
+    try:
+        (a, b), (d, e) = _read(calibration)[0]
+    except CalibrationError:
+        return False
+    return bool(abs(b) > abs(a) or abs(d) > abs(e))
 
 
 def _read(calibration):
