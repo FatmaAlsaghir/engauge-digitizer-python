@@ -1,4 +1,4 @@
-"""Member 5: editable active curve, export and Matplotlib preview."""
+"""Member 5: editable active curve, export and Matplotlib preview of all curves."""
 from pathlib import Path
 
 from PySide6.QtCore import QAbstractTableModel, QLocale, QModelIndex, Qt, Signal
@@ -6,10 +6,11 @@ from PySide6.QtWidgets import (QApplication, QDialog, QFileDialog, QHBoxLayout, 
                                QLabel, QLineEdit, QMessageBox, QPushButton, QTableView,
                                QVBoxLayout, QWidget)
 
-from .curve_data import (converters, draw_curve, export_table, number, pair, table_text,
+from .curve_data import (converters, draw_curves, export_table, number, pair, table_text,
                          y_at_x)
 from .curve_fit import find_equation
 from .project import ProjectError
+from .theme import CURVE_COLORS
 
 Role = Qt.ItemDataRole
 DATA_ERRORS = (ValueError, TypeError, ArithmeticError, ProjectError)
@@ -33,15 +34,22 @@ class CurveModel(QAbstractTableModel):
         self.labels = ("X (px)", "Y (px)") if self.pixels else ("X", "Y")
         self.error = ""
         self.inverse = None
+        self.curves = {}  # Points of every curve that has any, in table order.
         try:
             forward, self.inverse = converters(project)
-            points = project.curves[project.active_curve]
-            self.rows = [(i, pair(forward(x, y) if forward else (x, y)))
-                         for i, (x, y) in enumerate(points)]
-            if self.column >= 0:
-                self.rows.sort(key=lambda row: row[1][self.column], reverse=self.descending)
+            self.rows = []
+            for name, points in project.curves.items():
+                rows = [(i, pair(forward(x, y) if forward else (x, y)))
+                        for i, (x, y) in enumerate(points)]
+                if self.column >= 0:
+                    rows.sort(key=lambda row: row[1][self.column], reverse=self.descending)
+                if name == project.active_curve:
+                    self.rows = rows
+                if rows:
+                    self.curves[name] = [point for _, point in rows]
         except DATA_ERRORS as error:
             self.rows = []
+            self.curves = {}
             self.error = str(error) or "Invalid coordinates."
         finally:
             self.endResetModel()
@@ -100,6 +108,10 @@ class CurveModel(QAbstractTableModel):
     def points(self):
         return [point for _, point in self.rows]
 
+    def needs_names(self):
+        """False when the active curve is the only one with points: no name is needed."""
+        return list(self.curves) != [self.project.active_curve]
+
 
 def destination(parent, suffix):
     """Use a default extension before Qt asks whether to overwrite a file."""
@@ -155,10 +167,13 @@ class DataPanel(QWidget):
         layout.addWidget(self.y_result)
         buttons = QHBoxLayout()
         self.copy_button = QPushButton("Copy")
-        self.copy_button.setToolTip("Copy the table, ready to paste into a spreadsheet")
+        self.copy_button.setToolTip("Copy the table of the active curve, ready to paste into a spreadsheet")
         self.csv = QPushButton("Export CSV")
         self.txt = QPushButton("Export TXT")
         self.plot = QPushButton("Redraw graph")
+        self.csv.setToolTip("Save the points of all curves in one file")
+        self.txt.setToolTip("Save the points of all curves in one file")
+        self.plot.setToolTip("Draw all curves on one graph")
         self.plot.setObjectName("primary")
         self.fit = QPushButton("Find equation")
         self.fit_result = QLabel()
@@ -194,8 +209,10 @@ class DataPanel(QWidget):
         elif not model.pixels and not model.inverse:
             hint = "Read only. Editing requires data_to_pixel."
         self.status.setText(model.error or f"{units}\n{hint}")
-        for widget in (self.copy_button, self.csv, self.txt, self.plot, self.x_field, self.fit):
+        for widget in (self.copy_button, self.fit):
             widget.setEnabled(bool(count))
+        for widget in (self.csv, self.txt, self.plot, self.x_field):
+            widget.setEnabled(bool(model.curves))  # These use every curve.
         self.x_label.setText(f"Read Y at {model.labels[0]} =")
         self.read_y()
         # Never leave the equation of other points or another calibration on screen.
@@ -230,19 +247,27 @@ class DataPanel(QWidget):
         return abs(float(forward(x, y + 1)[1]) - float(forward(x, y)[1]))
 
     def read_y(self):
-        """Show the curve's Y value at the typed X."""
+        """Show the Y value of every curve at the typed X."""
         model = self.model
         text = self.x_field.text().strip()
-        if not text or not model.rowCount():
-            self.y_result.setText("Type an X value to read Y from the curve.")
+        if not text or not model.curves:
+            self.y_result.setText("Type an X value to read Y from the curves.")
             return
         scales = [model.project.calibration.get(key) == "log" for key in ("x_scale", "y_scale")]
         try:
-            values = y_at_x(model.points(), number(text), *scales)
-        except DATA_ERRORS as error:
+            x = number(text)
+        except ValueError as error:
             self.y_result.setText(str(error))
             return
-        self.y_result.setText(f"{model.labels[1]} ≈ " + "  or  ".join(f"{y:.6g}" for y in values))
+        lines = []
+        for name, points in model.curves.items():
+            try:
+                values = y_at_x(points, x, *scales)
+                line = f"{model.labels[1]} ≈ " + "  or  ".join(f"{y:.6g}" for y in values)
+            except DATA_ERRORS as error:  # One curve may end before the others.
+                line = str(error)
+            lines.append(f"{name}:  {line}" if model.needs_names() else line)
+        self.y_result.setText("\n".join(lines))
 
     def confirm_pixels(self):
         """Ask before pixel positions leave the program as if they were graph values."""
@@ -269,10 +294,18 @@ class DataPanel(QWidget):
             return
         path = destination(self, suffix)
         if path:
+            model = self.model
+            labels = model.labels
+            rows = [point for points in model.curves.values() for point in points]
+            if model.needs_names():
+                labels = ("Curve", *labels)
+                rows = [(name, *point) for name, points in model.curves.items()
+                        for point in points]
             try:
-                export_table(path, self.model.points(), self.model.labels)
+                export_table(path, rows, labels)
                 self.update_state()
-                self.report(f"Saved {path.name}")
+                count = len(model.curves)
+                self.report(f"Saved {path.name}" + (f" with {count} curves" if count > 1 else ""))
             except (OSError, ValueError) as error:
                 QMessageBox.warning(self, "Export failed", str(error))
 
@@ -295,8 +328,10 @@ class DataPanel(QWidget):
         layout = QVBoxLayout(dialog)
         figure = Figure(layout="constrained")
         canvas = FigureCanvasQTAgg(figure)
-        draw_curve(figure, self.model.points(), self.model.project.active_curve,
-                   self.model.pixels)
+        # The same colours as the markers on the image.
+        colors = {name: CURVE_COLORS[index % len(CURVE_COLORS)]
+                  for index, name in enumerate(self.model.project.curves)}
+        draw_curves(figure, self.model.curves, colors, self.model.pixels)
         layout.addWidget(canvas)
         save = QPushButton("Save PNG")
         save.setObjectName("primary")
