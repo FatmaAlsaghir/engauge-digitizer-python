@@ -17,13 +17,16 @@ gereksinimleri yeniden yükleyin.
    Örneği korumak için değişiklikleri **Save project as** ile farklı adla kaydedin.
 4. **Export CSV** virgülle, **Export TXT** sekmeyle ayrılmış UTF-8 dosyası
    üretir. Satır sırası tablodaki gibidir. Ekrandaki yuvarlama dosyaya uygulanmaz.
+   Birden fazla eğri varsa hepsi aynı dosyaya yazılır ve başa **Curve** sütunu eklenir.
 5. **Redraw graph → Save PNG** ile Matplotlib grafiğini kaydedin. Grafikte
    noktalar artan X sırasında birleştirilir. Bu seçim tek değerli eğriler içindir.
+   Bütün eğriler, görseldeki işaretlerin renkleriyle aynı grafikte çizilir.
 
 6. Tablonun altındaki **Read Y at X** kutusuna bir X yazın, örneğin `2,5`.
    Eğrinin o X'teki Y değeri hemen altında görünür. Değer, soldan sağa komşu iki
    nokta arasında doğrusal orantıyla bulunur. Log eksende orantı logaritmalarla
    kurulur. Eğrinin dışındaki X için tahmin yapılmaz, kapsanan aralık yazılır.
+   Birden fazla eğri varsa her birinin değeri ayrı satırda, adıyla gösterilir.
 
 7. **Find equation** noktalara doğru, parabol, kübik, üstel ve logaritmik eğri
    uydurur ve yeterince uyan en basit türü denklemiyle gösterir. R² 1'e ne kadar
@@ -42,7 +45,7 @@ Bu durumda Y aşağı doğru artar. Ekseni silmek kalibrasyonu sıfırlar.
 `DataPanel(project)`, `Project.changed` sinyalinde etkin eğriyi yeniden okur.
 `CurveModel` her satırın özgün indeksini tutar. Düzenlemeler
 `Project.edit_curve_point` üzerinden piksel olarak kaydedilir. Böylece işaretler,
-proje kaydı ve geri alma aynı veriyle çalışır. İki sütunluk çıktı için Python'un
+proje kaydı ve geri alma aynı veriyle çalışır. Dosya çıktısı için Python'un
 `csv` modülü kullanılır. Ek bir Pandas kurulumu gerekmez.
 
 **Üye 3 ile doğrulanacak arayüz** — Bu dal hazırlanırken ana dalda kalibrasyon

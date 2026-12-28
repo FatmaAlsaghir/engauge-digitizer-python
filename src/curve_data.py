@@ -55,7 +55,7 @@ def converters(project):
 def y_at_x(rows, x, log_x=False, log_y=False):
     """Return the Y values at x, read from straight lines between neighbouring points.
 
-    Points are joined left to right, as in draw_curve. On log axes the lines are
+    Points are joined left to right, as in draw_curves. On log axes the lines are
     straight in the image, so the logarithms are interpolated. Several values are
     returned only when several points share exactly this X. Never extrapolates.
     """
@@ -82,7 +82,10 @@ def y_at_x(rows, x, log_x=False, log_y=False):
 
 
 def export_table(path, rows, labels):
-    """Write full precision in view order, replacing the target only on success."""
+    """Write full precision in view order, replacing the target only on success.
+
+    A row is (x, y), or (curve name, x, y) when the file holds several curves.
+    """
     path = Path(path)
     delimiter = {".csv": ",", ".txt": "\t"}.get(path.suffix.lower())
     if delimiter is None or not rows:
@@ -94,7 +97,7 @@ def export_table(path, rows, labels):
         with stream:
             writer = csv.writer(stream, delimiter=delimiter)
             writer.writerow(labels)
-            writer.writerows(pair(point) for point in rows)
+            writer.writerows((*row[:-2], *pair(row[-2:])) for row in rows)
         temporary.replace(path)
     finally:
         temporary.unlink(missing_ok=True)
@@ -108,14 +111,26 @@ def table_text(rows, labels, decimal_point="."):
     return "\n".join(lines)
 
 
-def draw_curve(figure, rows, title, pixels=False):
-    """Reconstruct a single-valued curve left to right, independent of table sort."""
-    if not rows:
+def draw_curves(figure, curves, colors, pixels=False):
+    """Draw {name: points} on one graph, each curve left to right whatever the table sort.
+
+    One curve is named in the title, several curves in a legend.
+    """
+    if not curves or not all(curves.values()):
         raise ValueError("There are no points to draw.")
-    x, y = zip(*sorted(rows, key=lambda point: point[0]))
     axes = figure.subplots()
-    axes.plot(x, y, color="#116960", marker="o", markersize=4, linewidth=1.7)
-    axes.set_title(title, parse_math=False)
+    lines = []
+    for name, rows in curves.items():
+        x, y = zip(*sorted(rows, key=lambda point: point[0]))
+        lines += axes.plot(x, y, color=colors[name], marker="o", markersize=4, linewidth=1.7)
+    if len(curves) == 1:
+        axes.set_title(*curves, parse_math=False)
+    else:
+        # Names are set afterwards: Matplotlib gives "_" and "$" in labels a special meaning.
+        legend = axes.legend(lines, ["curve"] * len(lines))
+        for text, name in zip(legend.get_texts(), curves):
+            text.set_parse_math(False)
+            text.set_text(name)
     axes.set_xlabel("X (px)" if pixels else "X")
     axes.set_ylabel("Y (px)" if pixels else "Y")
     if pixels:

@@ -12,8 +12,9 @@ mark or trace its curves, and export the real X and Y values.
 - Add curve points by hand or trace a curve with one click
 - Edit and sort the values in a table, export them as CSV or TXT,
   or copy them into a spreadsheet
-- Read Y at any X on the curve, and find a simple equation that fits it
-- Redraw the curve with Matplotlib and save it as PNG
+- Export all curves in one file, and read the Y value of every curve at any X
+- Find a simple equation that fits a curve
+- Redraw all curves on one graph with Matplotlib and save it as PNG
 - Clear a curve in one step, undo and redo, project files, light and dark mode
 
 ## Run
@@ -51,6 +52,9 @@ To try it, choose **File → Open sample image**. Both of its axes run from 0 to
 5. **Export:** the **Data** tab shows the values of the active curve. Edit them there, then
    use **Export CSV**, **Export TXT** or **Redraw graph**. **Copy** puts the table on the
    clipboard, ready to paste into a spreadsheet, with the decimal mark of your system.
+   The exported file, the redrawn graph and **Read Y at X** include every curve that has
+   points. With several curves, the file gets a **Curve** column. The table, **Copy** and
+   **Find equation** use the active curve.
 
 Save the work as a `.gstudio` project with Ctrl+S. The file stores the path of the image,
 not the image itself, so keep the two together.
