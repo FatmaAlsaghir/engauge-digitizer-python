@@ -100,6 +100,14 @@ def export_table(path, rows, labels):
         temporary.unlink(missing_ok=True)
 
 
+def table_text(rows, labels, decimal_point="."):
+    """Tab separated text in view order, ready to paste into a spreadsheet."""
+    lines = ["\t".join(labels)]
+    lines += ["\t".join(str(value).replace(".", decimal_point) for value in pair(point))
+              for point in rows]
+    return "\n".join(lines)
+
+
 def draw_curve(figure, rows, title, pixels=False):
     """Reconstruct a single-valued curve left to right, independent of table sort."""
     if not rows:

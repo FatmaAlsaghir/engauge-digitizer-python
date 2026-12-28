@@ -68,6 +68,24 @@ def data_to_pixel(calibration, x, y):
     return float(px), float(py)
 
 
+def reversed_axes(calibration):
+    """Name the axes whose values shrink to the right (X) or upwards (Y).
+
+    Real graphs can do this on purpose, so it deserves a warning, not an error.
+    An image lying on its side is not judged.
+    """
+    try:
+        (a, b), (d, e) = _read(calibration)[0]
+    except CalibrationError:
+        return []
+    names = []
+    if a < 0 and abs(a) > abs(b):
+        names.append("X")
+    if e > 0 and abs(e) > abs(d):  # Pixel rows are counted downwards.
+        names.append("Y")
+    return names
+
+
 def _read(calibration):
     """Check a stored calibration, which may come from an edited project file."""
     try:

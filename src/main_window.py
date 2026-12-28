@@ -2,6 +2,7 @@
 import logging
 from pathlib import Path
 
+import cv2
 from PySide6.QtCore import QSettings, Qt, Signal
 from PySide6.QtGui import QAction, QActionGroup, QColor, QKeySequence, QPalette
 from PySide6.QtWidgets import (QApplication, QFileDialog, QGraphicsView, QInputDialog,
@@ -23,6 +24,8 @@ IMAGE_FILTER = "Images (*.png *.jpg *.jpeg *.PNG *.JPG *.JPEG)"
 PROJECT_TYPE = ".gstudio"
 PROJECT_FILTER = f"Graph Studio project (*{PROJECT_TYPE})"
 ERASE_DISTANCE = 12  # Screen pixels
+# What opening an image can raise. OpenCV has its own error type.
+IMAGE_ERRORS = (OSError, ValueError, RuntimeError, cv2.error)
 
 # Tool name -> (button text, shortcut, hint for the status bar)
 TOOLS = {
@@ -97,6 +100,10 @@ class MainWindow(QMainWindow):
         self.undo_action = self._action(edit_menu, "Undo", self.project.undo,
                                         QKeySequence.StandardKey.Undo)
         self.redo_action = self._action(edit_menu, "Redo", self.project.redo, "Ctrl+Y")
+        edit_menu.addSeparator()
+        self.clear_action = self._action(edit_menu, "Clear curve", self.project.clear_curve)
+        self.clear_action.setIconText("Clear")  # Short, so the toolbar fits small windows.
+        self.clear_action.setToolTip("Remove all points of the active curve (Ctrl+Z undoes it)")
 
         tool_menu = self.menuBar().addMenu("&Tools")
         view_menu = self.menuBar().addMenu("&View")
@@ -124,7 +131,8 @@ class MainWindow(QMainWindow):
             self.tool_actions[name] = action
             toolbar.addAction(action)
         toolbar.addSeparator()
-        toolbar.addActions([self.undo_action, self.redo_action, self.save_action])
+        toolbar.addActions([self.undo_action, self.redo_action, self.clear_action,
+                            self.save_action])
 
     def _action(self, menu, text, callback, shortcut=None):
         action = QAction(text, self)
@@ -186,6 +194,9 @@ class MainWindow(QMainWindow):
         except ValueError as error:
             self.statusBar().showMessage(str(error), 5000)
             return
+        except cv2.error as error:
+            self.show_error(error)
+            return
 
         name = self.project.active_curve
         previous = self.project.curves[name]
@@ -217,6 +228,7 @@ class MainWindow(QMainWindow):
         self.save_as_action.setEnabled(has_image)
         self.undo_action.setEnabled(project.can_undo)
         self.redo_action.setEnabled(project.can_redo)
+        self.clear_action.setEnabled(bool(project.curves[project.active_curve]))
 
         name = project.file_path or project.image_path
         title = f"{Path(name).name}[*] - {APP_NAME}" if name else f"{APP_NAME}[*]"
@@ -235,7 +247,7 @@ class MainWindow(QMainWindow):
             return
         try:
             self.image_panel.load(path)
-        except (OSError, ValueError, RuntimeError) as error:
+        except IMAGE_ERRORS as error:
             self.show_error(error)
             return
         self.project.reset(path)
@@ -254,7 +266,7 @@ class MainWindow(QMainWindow):
         except FileNotFoundError:
             self.show_error(f"The image of this project was not found:\n{state['image']}")
             return
-        except (ProjectError, OSError, ValueError, RuntimeError) as error:
+        except (ProjectError, *IMAGE_ERRORS) as error:
             self.show_error(error)
             return
         self.project.restore(state, path)
@@ -305,6 +317,8 @@ class MainWindow(QMainWindow):
 
     def show_error(self, error):
         logging.warning("%s", error)
+        if isinstance(error, cv2.error):  # OpenCV's own text means nothing to a user.
+            error = "The image could not be processed. It may be too large or damaged."
         QMessageBox.warning(self, APP_NAME, str(error))
 
     def show_about(self):
